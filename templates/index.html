@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>NeedIt — Make It Happen</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&family=DM+Sans:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/static/css/style.css"/>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+</head>
+<body>
+
+<!-- ══ NAVBAR ═══════════════════════════════════════════════════════════ -->
+<nav class="navbar">
+  <div class="nav-logo" onclick="showSection('home')">Need<span>it</span><small>Make It Happen</small></div>
+  <div class="nav-search">
+    <select id="searchCat">{% for cat in categories %}<option>{{ cat }}</option>{% endfor %}</select>
+    <input id="searchInput" type="text" placeholder="Search products, brands…" autocomplete="off"/>
+    <div id="searchSuggest" class="search-suggest"></div>
+    <button onclick="doSearch()">🔍</button>
+  </div>
+  <div class="nav-right">
+    <div id="authArea">
+      <button class="nav-btn" onclick="showAuthModal('login')">Sign In</button>
+      <button class="nav-btn outline" onclick="showAuthModal('register')">Register</button>
+    </div>
+    <div id="userArea" class="hidden">
+      <span id="userName" style="color:#ccc;font-size:.82rem"></span>
+      <button class="nav-btn" onclick="showSection('orders')">Orders</button>
+      <button class="nav-btn" id="adminBtn" onclick="showSection('admin')" style="display:none">Admin</button>
+      <button class="nav-btn outline" onclick="doLogout()">Logout</button>
+    </div>
+    <button class="nav-btn" onclick="showSection('wishlist')">♡ Wishlist</button>
+    <button class="cart-btn" onclick="showSection('cart')">🛒 Cart <span id="cartBadge" class="badge-pill">0</span></button>
+    <button class="nova-nav-btn" onclick="toggleNovaVoice()" title="Nova AI Assistant">
+      <span class="nova-nav-dot"></span> 🤖 Nova
+    </button>
+  </div>
+</nav>
+
+<!-- ══ HOME ══════════════════════════════════════════════════════════════ -->
+<div id="sec-home">
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-text">
+      <div class="hero-tag">✦ Make It Happen</div>
+      <h1>India's Smartest<br/><span>AI Shopping</span> Store</h1>
+      <p>Ask Nova anything — find products, compare deals, add to cart — all with simple chat commands!</p>
+      <div class="hero-btns">
+        <button class="btn-primary" onclick="openChat()">💬 Ask Nova AI</button>
+        <button class="btn-outline" onclick="document.getElementById('productsSection').scrollIntoView({behavior:'smooth'})">Shop Now →</button>
+      </div>
+      <div class="hero-stats">
+        <div class="stat"><strong>2M+</strong><small>Products</small></div>
+        <div class="stat"><strong>98%</strong><small>Satisfied</small></div>
+        <div class="stat"><strong>1-Day</strong><small>Delivery</small></div>
+      </div>
+    </div>
+    <div class="hero-art">🛍️</div>
+  </div>
+
+  <!-- Deals -->
+  <div class="deals-bar">
+    <div><h2>⚡ Flash Deals — Up to 70% Off</h2><p>New deals every hour. Limited stock.</p></div>
+    <div class="countdown">
+      <div class="time-block"><strong id="hh">03</strong><small>HRS</small></div>
+      <span>:</span>
+      <div class="time-block"><strong id="mm">47</strong><small>MIN</small></div>
+      <span>:</span>
+      <div class="time-block"><strong id="ss">22</strong><small>SEC</small></div>
+    </div>
+  </div>
+
+  <!-- Categories -->
+  <div class="section">
+    <div class="sec-title">Shop by Category</div>
+    <div class="cat-grid" id="catGrid">
+      {% set icons = {'All':'🛍️','Electronics':'💻','Fashion':'👗','Kitchen':'🍳','Home':'🏠','Health':'💪','Sports':'⚽','Beauty':'💄','Books':'📚','Gaming':'🎮','Pets':'🐾','Toys':'🧸'} %}
+      {% for cat in categories %}
+      <div class="cat-pill {% if loop.first %}active{% endif %}" onclick="filterCat('{{ cat }}')">
+        {{ icons.get(cat,'📦') }} {{ cat }}
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Products -->
+  <div class="section" id="productsSection">
+    <div class="sec-title">
+      <span id="sectionLabel">Featured Products</span>
+      <select id="sortSelect" onchange="applySort()" class="sort-select">
+        <option value="featured">Featured</option>
+        <option value="price_asc">Price: Low to High</option>
+        <option value="price_desc">Price: High to Low</option>
+        <option value="rating">Top Rated</option>
+      </select>
+    </div>
+    <div class="products-grid" id="productGrid"></div>
+  </div>
+</div>
+
+<!-- ══ CART ═══════════════════════════════════════════════════════════════ -->
+<div id="sec-cart" class="sec-page hidden">
+  <div class="page-header">
+    <button onclick="showSection('home')">← Back</button><h2>🛒 Your Cart</h2>
+  </div>
+  <div id="cartContent" class="cart-layout"></div>
+</div>
+
+<!-- ══ WISHLIST ════════════════════════════════════════════════════════════ -->
+<div id="sec-wishlist" class="sec-page hidden">
+  <div class="page-header"><button onclick="showSection('home')">← Back</button><h2>♡ Wishlist</h2></div>
+  <div id="wishlistContent" class="products-grid" style="padding:1.5rem"></div>
+</div>
+
+<!-- ══ ORDERS ═════════════════════════════════════════════════════════════ -->
+<div id="sec-orders" class="sec-page hidden">
+  <div class="page-header"><button onclick="showSection('home')">← Back</button><h2>📦 Your Orders</h2></div>
+  <div id="ordersContent" style="padding:1.5rem;max-width:800px;margin:0 auto"></div>
+</div>
+
+<!-- ══ ADMIN ══════════════════════════════════════════════════════════════ -->
+<div id="sec-admin" class="sec-page hidden">
+  <div class="page-header"><button onclick="showSection('home')">← Back</button><h2>⚙️ Admin Panel</h2></div>
+  <div style="padding:1.5rem;max-width:1000px;margin:0 auto">
+    <div class="admin-tabs">
+      <button class="tab-btn active" onclick="adminTab('add')">Add Product</button>
+      <button class="tab-btn" onclick="adminTab('list')">Manage Products</button>
+    </div>
+    <!-- Add Product Form -->
+    <div id="adminAdd" class="admin-card">
+      <h3>Add New Product</h3>
+      <div class="form-grid">
+        <div class="form-group"><label>Product Name</label><input id="pName" type="text" placeholder="Sony WH-1000XM5"/></div>
+        <div class="form-group"><label>Brand</label><input id="pBrand" type="text" placeholder="Sony"/></div>
+        <div class="form-group"><label>Category</label>
+          <select id="pCategory">
+            {% for cat in categories %}{% if cat != 'All' %}<option>{{ cat }}</option>{% endif %}{% endfor %}
+          </select>
+        </div>
+        <div class="form-group"><label>Price (₹)</label><input id="pPrice" type="number" placeholder="24999"/></div>
+        <div class="form-group"><label>Old Price (₹)</label><input id="pOldPrice" type="number" placeholder="35000"/></div>
+        <div class="form-group"><label>Stock</label><input id="pStock" type="number" placeholder="100"/></div>
+        <div class="form-group"><label>Badge</label>
+          <select id="pBadge"><option value="">None</option><option>Deal</option><option>New</option><option>Hot</option></select>
+        </div>
+        <div class="form-group"><label>Emoji (if no image)</label><input id="pEmoji" type="text" placeholder="📦"/></div>
+        <div class="form-group"><label>Prime Delivery</label>
+          <select id="pPrime"><option value="1">Yes</option><option value="0">No</option></select>
+        </div>
+        <div class="form-group" style="grid-column:1/-1"><label>Product Image</label>
+          <input id="pImage" type="file" accept="image/*"/></div>
+        <div class="form-group" style="grid-column:1/-1"><label>Description</label>
+          <textarea id="pDesc" rows="3" placeholder="Product description…"></textarea></div>
+      </div>
+      <button class="btn-primary" onclick="adminAddProduct()" style="margin-top:1rem">Add Product</button>
+    </div>
+    <!-- Product List -->
+    <div id="adminList" class="admin-card hidden">
+      <h3>All Products</h3>
+      <div id="adminProductList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ AUTH MODAL ══════════════════════════════════════════════════════════ -->
+<div id="authModal" class="modal-overlay hidden" onclick="closeAuthModal(event)">
+  <div class="modal-box auth-modal">
+    <button class="modal-close" onclick="closeAuthModal()">✕</button>
+    <!-- Login -->
+    <div id="loginForm">
+      <h2 style="font-family:var(--font-head);margin-bottom:1.25rem">Sign In to EasyBuy</h2>
+      <div class="form-group"><label>Email</label><input id="loginEmail" type="email" placeholder="you@email.com"/></div>
+      <div class="form-group"><label>Password</label><input id="loginPwd" type="password" placeholder="••••••••"/></div>
+      <div id="loginErr" class="form-err"></div>
+      <button class="btn-primary" style="width:100%;margin-top:.75rem" onclick="doLogin()">Sign In</button>
+      <p style="text-align:center;margin-top:1rem;font-size:.85rem;color:var(--muted)">
+        Don't have an account? <a onclick="showAuthModal('register')" style="color:var(--teal);cursor:pointer">Register</a>
+      </p>
+    </div>
+    <!-- Register -->
+    <div id="registerForm" class="hidden">
+      <h2 style="font-family:var(--font-head);margin-bottom:1.25rem">Create Account</h2>
+      <div class="form-group"><label>Full Name</label><input id="regName" type="text" placeholder="Your Name"/></div>
+      <div class="form-group"><label>Email</label><input id="regEmail" type="email" placeholder="you@email.com"/></div>
+      <div class="form-group"><label>Password</label><input id="regPwd" type="password" placeholder="Min 6 characters"/></div>
+      <div id="regErr" class="form-err"></div>
+      <button class="btn-primary" style="width:100%;margin-top:.75rem" onclick="doRegister()">Create Account</button>
+      <p style="text-align:center;margin-top:1rem;font-size:.85rem;color:var(--muted)">
+        Already have an account? <a onclick="showAuthModal('login')" style="color:var(--teal);cursor:pointer">Sign In</a>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PRODUCT DETAIL MODAL ════════════════════════════════════════════════ -->
+<div id="modalOverlay" class="modal-overlay hidden" onclick="closeModal(event)">
+  <div class="modal-box" id="modalBox"></div>
+</div>
+
+<!-- ══ CHECKOUT MODAL ══════════════════════════════════════════════════════ -->
+<div id="checkoutOverlay" class="modal-overlay hidden" onclick="closeCheckout(event)">
+  <div class="modal-box" style="max-width:480px" id="checkoutBox"></div>
+</div>
+
+<!-- ══ CHECKOUT MODAL ══════════════════════════════════════════════════════ -->
+<div id="checkoutModal" class="modal-overlay hidden" onclick="closeCheckout(event)">
+  <div class="modal-box" style="max-width:480px;padding:2rem">
+    <button class="modal-close" onclick="closeCheckout()">✕</button>
+    <h2 style="font-family:var(--font-head);margin-bottom:1.25rem">Delivery Address</h2>
+    <div class="form-group"><label>Full Name</label><input id="chkName" type="text" placeholder="Your Name"/></div>
+    <div class="form-group"><label>Phone</label><input id="chkPhone" type="text" placeholder="10-digit mobile"/></div>
+    <div class="form-group"><label>Address</label><textarea id="chkAddr" rows="3" placeholder="House No, Street, Area…"></textarea></div>
+    <div class="form-group"><label>City</label><input id="chkCity" type="text" placeholder="City"/></div>
+    <div class="form-group"><label>PIN Code</label><input id="chkPin" type="text" placeholder="560001"/></div>
+    <div id="chkTotal" style="font-family:var(--font-head);font-size:1.2rem;font-weight:700;margin:1rem 0;text-align:center"></div>
+    <button class="btn-primary" style="width:100%" onclick="startPayment()">Pay with Razorpay →</button>
+    <button class="btn-outline" style="width:100%;margin-top:.5rem;color:var(--text);border-color:var(--border)" onclick="demoPay()">Demo Pay (No Card)</button>
+  </div>
+</div>
+
+<!-- ══ AI CHAT ══════════════════════════════════════════════════════════════ -->
+<button id="chatToggle" onclick="openChat()">
+  <span class="pulse-dot"></span> Nova AI
+</button>
+
+<!-- ══ NOVA VOICE ASSISTANT ════════════════════════════════════════════ -->
+<div id="novaOrb" onclick="toggleNovaVoice()">
+  <div id="novaOrbInner">
+    <div id="novaFace">🤖</div>
+  </div>
+  <div id="novaLabel">Say "Nova"</div>
+</div>
+
+<div id="novaPanel">
+  <div id="novaPanelHeader">
+    <div id="novaAvatar">🤖</div>
+    <div>
+      <strong>Nova</strong>
+      <small id="novaStatus">Say "Nova" to wake me up</small>
+    </div>
+    <button id="novaPanelClose" onclick="closeNovaPanel()">✕</button>
+  </div>
+  <div id="novaTranscript"></div>
+  <div id="novaListeningBar">
+    <div class="nova-bar"></div>
+    <div class="nova-bar"></div>
+    <div class="nova-bar"></div>
+    <div class="nova-bar"></div>
+    <div class="nova-bar"></div>
+  </div>
+</div>
+
+<div id="chatPanel" class="chat-panel">
+  <div class="chat-header">
+    <div class="chat-avatar">🤖</div>
+    <div><strong>Nova AI Assistant</strong><small>Command-powered · EasyBuy</small></div>
+    <button class="chat-close" onclick="closeChat()">✕</button>
+  </div>
+  <div class="chat-msgs" id="chatMsgs"></div>
+  <div class="chat-chips" id="chatChips"></div>
+  <div class="chat-input-row">
+  <input id="chatInput" type="text" placeholder="Type or speak to Nova…"
+         onkeydown="if(event.key==='Enter')sendChat()"/>
+  <button id="voiceBtn" onclick="toggleVoice()" title="Voice Input">🎤</button>
+  <button onclick="sendChat()">➤</button>
+</div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- ══ FOOTER ═══════════════════════════════════════════════════════════════ -->
+<footer>
+  <div class="footer-links">
+    <a>About NeedIt</a><a>Careers</a><a>Seller Centre</a>
+    <a>Help Centre</a><a>Privacy Policy</a><a>Terms of Service</a>
+  </div>
+  <p>© 2024 NeedIt — Make It Happen. Built with Python + Flask + Groq AI.</p>
+</footer>
+
+<script>const RAZORPAY_KEY = "{{ razorpay_key }}";</script>
+<script src="/static/js/app.js"></script>
+</body>
+</html>
